@@ -361,6 +361,8 @@ def build_mask_tree(rows, alias, bmap, manual_tags=None):
                     style = style + m.group(1)
                     break
         ds = digit_style(sku)
+        if sku[:4] in DIGIT_STYLE_OVERRIDE:
+            style = DIGIT_STYLE_OVERRIDE[sku[:4]]   # 公司碼固定款式（佑合：滿版也歸平面）
         if not style:
             style = ds
         elif ds and style in STYLE_AMBIGUOUS and ds not in style:
