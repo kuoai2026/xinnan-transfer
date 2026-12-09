@@ -236,12 +236,16 @@ def load_manual_tags():
     return {k: v for k, v in d.items() if not k.startswith("_")}
 
 
+DIGIT_STYLE_OVERRIDE = {}
+
+
 def load_brand_map():
     if not os.path.exists(BRAND_MAP):
         log("警告：找不到 brand_map.json")
         return {"codes": {}, "aliases": {}, "keywords": []}
     with open(BRAND_MAP, encoding="utf-8") as f:
         d = json.load(f)
+    DIGIT_STYLE_OVERRIDE.update(d.get("style_override", {}))
     return {"codes": d.get("codes", {}), "aliases": d.get("aliases", {}),
             "keywords": d.get("keywords", []),
             "sublabel_split": d.get("sublabel_split", [])}
@@ -316,6 +320,8 @@ def variant_name(g1, strip_names, alias_name, sku):
 
 def digit_style(sku):
     """貨號第4碼款式碼兜底：B0041→'1'→平面、B0042→'2'→立體"""
+    if sku[:4] in DIGIT_STYLE_OVERRIDE:   # 貨號款式碼跟實品不符的公司碼（例：佑合 B037 碼是2但實品平面）
+        return DIGIT_STYLE_OVERRIDE[sku[:4]]
     m = re.match(r"^B\d{3}(\d)", sku)
     return DIGIT_STYLE.get(m.group(1), "") if m else ""
 

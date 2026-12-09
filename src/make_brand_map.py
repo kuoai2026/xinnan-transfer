@@ -78,6 +78,8 @@ ALIAS_PRIORITY = {
 # （昌明：安心罩護3D／守護天使滿版）。其他有別名的碼（水舞/盛籐/BNN…）
 # 使用者只要分款式，別名不拆卡片，所以不列進來。
 SUBLABEL_SPLIT = ["B009"]
+# 貨號第4碼款式碼跟實品不符的公司碼 → 固定款式（佑合 B037 碼是2，但實品是平面）
+STYLE_OVERRIDE = {"B037": "平面"}
 
 
 def brand_of(name):
@@ -132,6 +134,7 @@ def main():
                  "keywords 是比對品名的兜底清單。",
         "codes": codes,
         "sublabel_split": SUBLABEL_SPLIT,
+        "style_override": STYLE_OVERRIDE,
         "aliases": aliases,
         "keywords": BRANDS,
         "_待人工複查": review,

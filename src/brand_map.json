@@ -55,6 +55,9 @@
   "sublabel_split": [
     "B009"
   ],
+  "style_override": {
+    "B037": "平面"
+  },
   "aliases": {
     "B001": [
       "BNN",
