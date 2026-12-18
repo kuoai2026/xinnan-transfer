@@ -317,7 +317,7 @@ for(const s of CATALOG){
     for(const it of s.i){
       const o = {sku:it.s, name:it.g, brand:'', line:disp, cat:s.c||'', avail:it.v, gk,
         ph:it.p||'', k:it.k||'', kp:it.kp||'',
-        vg:(it.g+' '+(it.o||'')+' '+it.s+' '+(it.p||'')).toLowerCase(),
+        vg:(it.g+' '+it.s+' '+(it.p||'')).toLowerCase(),   // 不放 it.o：舊名只有單罐帶「金補體素」，會讓精修把整箱擠掉
         blob:(s.n+' '+it.g+' '+(it.o||'')+' '+it.s+' '+(it.p||'')+' '+tag).toLowerCase()};
       grp.items.push(o); ITEMS.push(o);
     }
