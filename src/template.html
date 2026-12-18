@@ -96,6 +96,11 @@
   .sku{font-size:11px;color:var(--dimmer);font-family:ui-monospace,monospace}
   .sku.ph{color:var(--accent-d);background:var(--accent-soft);border-radius:8px;padding:0 7px;font-weight:700;font-family:inherit}
   .alias{font-size:11px;color:var(--dimmer)}
+  .grp{padding:7px 13px 4px;font-size:11.5px;font-weight:800;color:var(--accent-d);background:#F3F8FF;border-top:1px solid var(--bg2)}
+  .grp.g2{color:var(--dim);background:#F7F8FA}
+  .kp{font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;margin-right:6px;vertical-align:1px}
+  .kp-a{background:var(--accent-soft);color:var(--accent-d)}
+  .kp-b{background:#EEF1F6;color:var(--dim)}
 
   .stepper{display:flex;align-items:center;gap:0;background:var(--bg);border:1px solid var(--line);
     border-radius:999px;overflow:hidden;flex-shrink:0}
@@ -306,14 +311,14 @@ for(const s of CATALOG){
     // 例如「悠斯晶」，會害搜品牌名反而搜不到自己的商品）；name/line 顯示用清過的短名。
     // tag：manual_tags.json 手動補的關鍵字（門市習慣用語跟系統品名兜不起來時用），
     // 卡片標題會直接顯示，也要折進搜尋字串。
-    const grp = {kind:'series', brand:'', name:disp, cat:s.c||'', items:[], tag,
+    const grp = {kind:'series', brand:'', name:disp, cat:s.c||'', items:[], tag, unit:s.u||'色',
       extra:(s.n+' '+(s.x||'')+' '+tag).toLowerCase()};
     GROUPS.set(gk, grp);
     for(const it of s.i){
       const o = {sku:it.s, name:it.g, brand:'', line:disp, cat:s.c||'', avail:it.v, gk,
-        ph:it.p||'',
-        vg:(it.g+' '+it.s+' '+(it.p||'')).toLowerCase(),
-        blob:(s.n+' '+it.g+' '+it.s+' '+(it.p||'')+' '+tag).toLowerCase()};
+        ph:it.p||'', k:it.k||'', kp:it.kp||'',
+        vg:(it.g+' '+(it.o||'')+' '+it.s+' '+(it.p||'')).toLowerCase(),
+        blob:(s.n+' '+it.g+' '+(it.o||'')+' '+it.s+' '+(it.p||'')+' '+tag).toLowerCase()};
       grp.items.push(o); ITEMS.push(o);
     }
   }
@@ -455,17 +460,26 @@ function groupCard(gk, its, nested){
   return `<div class="series${open?' open':''}${nested?' nested':''}${generic?' folded':''}" data-g="${esc(gk)}">
     <button class="sh" data-toggle>
       <span class="name">${esc(disp)}${grp.tag?`<span class="stag">${esc(grp.tag)}</span>`:''}${!nested?`<div class="cat">${esc(grp.cat)}</div>`:''}</span>
-      <span class="cnt">${full} 色</span>
+      <span class="cnt">${full} ${grp.unit||'色'}</span>
       <span class="caret">▶</span>
     </button>
     ${generic ? '' : `<div class="quickfill">
       <span>整排填</span>
       <button data-qf="1">1</button><button data-qf="2">2</button><button data-qf="3">3</button>
       <button data-qf="0">清除</button>
-      ${(!open && full>its.length)?`<button data-showall style="margin-left:auto">全部 ${full} 色</button>`:''}
+      ${(!open && full>its.length)?`<button data-showall style="margin-left:auto">全部 ${full} ${grp.unit||'色'}</button>`:''}
     </div>
-    <div class="items">${show.map(itemRow).join('')}</div>`}
+    <div class="items">${renderItems(show)}</div>`}
   </div>`;
+}
+function renderItems(list){
+  let prev = null, h = '';
+  for(const it of list){
+    if(it.k && it.k!==prev) h += `<div class="grp${it.kp==='箱'||it.kp==='盒'?'':' g2'}">${esc(it.k)}</div>`;
+    prev = it.k;
+    h += itemRow(it);
+  }
+  return h;
 }
 function itemRow(it){
   const c = state.cart[it.sku];
@@ -473,7 +487,7 @@ function itemRow(it){
   const sc = it.avail>0?'pos':(it.avail<0?'neg':'zero');
   return `<div class="row${qty?' active':''}" data-sku="${esc(it.sku)}">
     <div class="info">
-      <div class="nm">${esc(it.name)}</div>
+      <div class="nm">${it.kp?`<span class="kp kp-${it.kp==='箱'||it.kp==='盒'?'a':'b'}">${esc(it.kp)}</span>`:''}${esc(it.kp&&it.name.startsWith(it.kp+'｜')?it.name.slice(it.kp.length+1):it.name)}</div>
       <div class="meta">
         <span class="stock ${sc}">可售 ${it.avail}</span>
         <span class="sku">${esc(it.sku)}</span>${it.ph?`<span class="sku ph">藥局 ${esc(it.ph)}</span>`:''}

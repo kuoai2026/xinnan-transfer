@@ -226,6 +226,19 @@ def load_title_overrides():
     return {k: v for k, v in d.items() if not k.startswith("_")}
 
 
+NUTRITION_NAMES = os.path.join(HERE, "nutrition_names.json")
+
+
+def load_nutrition():
+    """營養補充類(奶水)名稱整理：標題合併、箱優先、品名精簡。見 nutrition_names.json 內說明。"""
+    if not os.path.exists(NUTRITION_NAMES):
+        return {"titles": {}, "units": {}, "items": {}, "hide": []}
+    with open(NUTRITION_NAMES, encoding="utf-8") as f:
+        d = json.load(f)
+    return {"titles": d.get("titles", {}), "units": d.get("units", {}),
+            "items": d.get("items", {}), "hide": set(d.get("hide", []))}
+
+
 def load_manual_tags():
     """貨號 → 手動補的搜尋關鍵字/卡片標籤（門市習慣用語跟系統品名兜不起來時，
     不想動整套分類邏輯，直接在這個小檔案裡點名補一個字就好）。"""
@@ -475,41 +488,71 @@ def series_label(sysname):
     return label
 
 
-def build_other(rows, alias, manual_tags=None, title_overrides=None):
+def build_other(rows, alias, manual_tags=None, title_overrides=None, nut=None):
+    nut = nut or {"titles": {}, "units": {}, "items": {}, "hide": set()}
+    nut_order = {k: n for n, k in enumerate(nut["items"])}
     manual_tags = manual_tags or {}
     title_overrides = title_overrides or {}
     groups, order, sa, tags = {}, [], {}, {}
     for sku, sysname, g1, g2, avail in rows:
+        if sku in nut["hide"]:
+            continue
         disp = g1 or g2 or sysname
         if g1 and g2 and g2 not in ("-", ""):
             disp = f"{g1}／{g2}"
-        if sysname not in groups:
-            groups[sysname] = []
-            sa[sysname] = set()
-            tags[sysname] = set()
-            order.append(sysname)
-        groups[sysname].append({"s": sku, "g": disp, "v": avail})
+        gkey = sysname + "\x1f" + nut["titles"][sku] if sku in nut["titles"] else sysname
+        if gkey not in groups:
+            groups[gkey] = []
+            sa[gkey] = set()
+            tags[gkey] = set()
+            order.append(gkey)
+        it = {"s": sku, "g": disp, "v": avail}
+        if sku in nut["items"]:
+            full, hdr, pill, _short = nut["items"][sku]
+            it.update({"o": disp, "g": full, "k": hdr, "kp": pill})   # o=原始品名(搜尋用)
+        groups[gkey].append(it)
         if alias.get(sku):
-            sa[sysname].add(alias[sku])
+            sa[gkey].add(alias[sku])
         if manual_tags.get(sku):
-            tags[sysname].add(manual_tags[sku])
+            tags[gkey].add(manual_tags[sku])
     out = []
-    for sysname in order:
-        items = groups[sysname]
+    for gkey in order:
+        items = groups[gkey]
+        sysname = gkey.split("\x1f")[0]
         # n 保留原始系統商品名給搜尋用（別再清乾淨——之前清乾淨過的 d 曾把「悠斯晶」這種
         # 品牌詞整個切掉，搜品牌名反而搜不到自己的商品）；d 才是清過的顯示用短名。
         title = next((title_overrides[i["s"]] for i in items if i["s"] in title_overrides),
                      series_label(sysname))
         entry = {"t": "series", "n": sysname, "d": title,
                  "c": category(items[0]["s"]), "i": items}
-        ali = " ".join(sorted(sa[sysname]))[:300]
+        ali = " ".join(sorted(sa[gkey]))[:300]
         if ali:
             entry["x"] = ali
         # tag：手動補的關鍵字（manual_tags.json），卡片標題會直接顯示，也會進搜尋
-        if tags[sysname]:
-            entry["tag"] = " ".join(sorted(tags[sysname]))
+        if tags[gkey]:
+            entry["tag"] = " ".join(sorted(tags[gkey]))
         out.append(entry)
-    return out
+    # 營養補充類：同標題的系列合併成一張卡，整箱排前面、單罐在後
+    merged, by_title = [], {}
+    for e in out:
+        t = e["d"]
+        if t in nut["units"]:
+            if t in by_title:
+                m = by_title[t]
+                m["n"] += " " + e["n"]
+                m["i"] += e["i"]
+                if e.get("x"):
+                    m["x"] = (m.get("x", "") + " " + e["x"]).strip()[:600]
+                if e.get("tag"):
+                    m["tag"] = (m.get("tag", "") + " " + e["tag"]).strip()
+                continue
+            by_title[t] = e
+            e["u"] = nut["units"][t]
+        merged.append(e)
+    for e in merged:
+        if e.get("u"):
+            e["i"].sort(key=lambda i: nut_order.get(i["s"], 10 ** 6))
+    return [e for e in merged if e["i"]]
 
 
 def load_and_build():
@@ -521,6 +564,8 @@ def load_and_build():
     manual_tags = load_manual_tags()
     pharmacy = load_pharmacy_codes()
     title_overrides = load_title_overrides()
+    nut = load_nutrition()
+    title_overrides.update(nut["titles"])
     log(f"別名 {len(alias)} 筆、品牌碼 {len(bmap['codes'])} 條、手動標籤 {len(manual_tags)} 筆")
 
     wb = openpyxl.load_workbook(inv_path, read_only=True, data_only=True)
@@ -555,7 +600,7 @@ def load_and_build():
         n += 1
     wb.close()
 
-    tree = build_mask_tree(mask_rows, alias, bmap, manual_tags) + build_other(other_rows, alias, manual_tags, title_overrides)
+    tree = build_mask_tree(mask_rows, alias, bmap, manual_tags) + build_other(other_rows, alias, manual_tags, title_overrides, nut)
     # 藥局編號：貼到每個品項的 p 欄位（搜尋＋顯示用）
     used = set()
     for e in tree:
