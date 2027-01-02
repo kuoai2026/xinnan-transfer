@@ -10,7 +10,7 @@ EXTRA = os.path.join(HERE, "pharmacy_codes_extra.json")
 CSV_GLOB = os.path.join(HOME, "我的雲端硬碟/蝦皮獲利計算表/倉庫貨號對照表-*.csv")
 FIXES = {"B0022XS01": "B0022XS015"}
 
-gc = gspread.service_account(filename=os.path.join(HOME, "我的雲端硬碟/scripts/service_account.json"))
+gc = gspread.service_account(filename=os.path.join(os.path.expanduser(os.environ.get("XINNAN_SECRETS_DIR") or "~/.xinnan_secrets"), "keys", "service_account.json"))
 rows = gc.open_by_key(KEY).worksheet("調貨單_明細").get_all_values()[1:]
 base = {}
 files = sorted(glob.glob(CSV_GLOB))
